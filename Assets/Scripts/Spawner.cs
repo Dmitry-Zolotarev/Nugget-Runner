@@ -1,29 +1,41 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 public class Spawner : MonoBehaviour
 {
-    // Start is called before the first frame update
+    [Header("Prefabs")]
     public GameObject[] obstacles;
     public GameObject bonus;
     public GameObject road;
-    public Transform player;
-    private float Z = 0;
-    public float spawnDelay;
-    public PlayerController playerMovement;
-    public float count;
-    public float spawnHeight;
+
+    [Header("Game References")]
+    [SerializeField] private GameObject gameUI;
+    [SerializeField] private Transform player;
+    [SerializeField] private PlayerController playerMovement;
+
+    [Header("Spawn Settings")]
+    [SerializeField] private float spawnDelay = 1f;   // базовая задержка спавна
+    [SerializeField] private int count = 3;           // сколько объектов спавнить за раз
+    [SerializeField] private float spawnHeight = 2f;  // диапазон по высоте
+
     private float nextSpawn = 0;
     private float roadLength;
     private int clock = 0;
+    private float Z = 0;
+
     public HashSet<GameObject> allObjects = new HashSet<GameObject>();
+
     private void Start()
     {
+        // вычисляем половину длины дороги
         roadLength = road.transform.position.z / 2;
         Z = -roadLength;
     }
-    void increaseRoad()
+
+    /// <summary>
+    /// Продлевает дорогу, если игрок приблизился к концу участка
+    /// </summary>
+    private void IncreaseRoad()
     {
         if (player.position.z >= Z)
         {
@@ -31,47 +43,79 @@ public class Spawner : MonoBehaviour
             allObjects.Add(Instantiate(road, new Vector3(0, 0, Z + roadLength), Quaternion.identity));
         }
     }
-    void FixedUpdate()
+
+    private void FixedUpdate()
     {
-        int delay = (int)(spawnDelay / playerMovement.speed * 10);
-        if (delay < 2) delay = 2;
+        
+        if (!gameUI.activeSelf) return;
+
+        // если пора спавнить
         if (Time.time > nextSpawn)
         {
-            if (clock % delay == 0) DeleteOldObjects();//Удаление объектов за кадром
+            // рассчитываем интервал появления в зависимости от скорости игрока
+            float delay = spawnDelay / Mathf.Max(playerMovement.speed, 0.1f);
+            delay = Mathf.Clamp(delay, 0.2f, 2f); // ограничиваем диапазон
+
+            // периодически удаляем старые объекты
+            if (clock % 10 == 0)
+                DeleteInvisible();
+
             clock++;
-            if (delay < 10) delay = 10;
-            nextSpawn = Time.time + delay / 10;
+
+            // обновляем время следующего спавна
+            nextSpawn = Time.time + delay;
+
+            // спавним препятствия и бонусы
             for (int i = 1; i <= count; i++)
             {
-                SpawnObstacle(i);//Спавн препятствия
-                SpawnBonus(i);//Спавн бонуса            
+                SpawnObstacle(i);
+                SpawnBonus(i);
             }
-            increaseRoad();//Продление трассы
+            IncreaseRoad();
         }
     }
-    private void DeleteOldObjects()
-    {//Удаление объектов за кадром
-        foreach (var obj in allObjects) 
+    private void DeleteInvisible()
+    {
+        allObjects.Remove(bonus);
+        HashSet<GameObject> remainingObjects = new HashSet<GameObject>();
+
+        foreach (var obj in allObjects)
         {
-            if (obj != null) Destroy(obj);
+            if (obj == null) continue;
+
+            // если объект далеко позади игрока — удаляем
+            if (player.position.z - obj.transform.position.z > 60f)
+            {
+                Destroy(obj);
+            }
+            else remainingObjects.Add(obj);
         }
-        allObjects.Clear();
+        allObjects = remainingObjects;
     }
+
+    /// <summary>
+    /// Создает препятствие впереди игрока
+    /// </summary>
     private void SpawnObstacle(int i)
     {
         int j = Random.Range(0, obstacles.Length);
         float height = Random.Range(spawnHeight / 2f, spawnHeight);
         float X = Random.Range(-3f, 3f);
-        allObjects.Add(Instantiate(obstacles[j], new Vector3(X, height, player.position.z + playerMovement.speed * i * 4), Quaternion.identity));
+
+        Vector3 pos = new Vector3(X, height, player.position.z + playerMovement.speed * i * 4);
+        allObjects.Add(Instantiate(obstacles[j], pos, Quaternion.identity));
     }
     private void SpawnBonus(int i)
     {
+        
         float height = Random.Range(spawnHeight / 2f, spawnHeight);
-        float bonus_offset = Random.Range(playerMovement.speed, playerMovement.speed * count);
+        float bonusOffset = Random.Range(playerMovement.speed, playerMovement.speed * count);
+
         for (int k = 0; k < 2; k++)
         {
             float X = Random.Range(-3f, 3f);
-            allObjects.Add(Instantiate(bonus, new Vector3(X, height, player.position.z + bonus_offset + playerMovement.speed * (i + k) * 2), Quaternion.identity));
+            Vector3 pos = new Vector3(X, height, player.position.z + bonusOffset + playerMovement.speed * (i + k) * 2);
+            allObjects.Add(Instantiate(bonus, pos, Quaternion.identity));
         }
     }
 }

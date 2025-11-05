@@ -1,48 +1,69 @@
-using UnityEngine;
-using UnityEngine.SceneManagement;
-using TMPro;
-using System;
+using Cinemachine;
 using System.IO;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
 
+[RequireComponent(typeof(Rigidbody))]
 public class PlayerController : MonoBehaviour
 {
-    [Header("Physics Settings")]
-    
-    public float speed = 10f;
-    public float jumpForce = 10f;
-    public float shiftForce = 35f;
-    public float accelerationRate = 0.1f;
+    [Header("Movement Settings")]
+    [SerializeField] private float jumpForce = 10f;
+    [SerializeField] private float shiftDistance = 2f;
+    [SerializeField] private float accelerationRate = 0.1f;
+    [HideInInspector] public float speed = 10f;
 
     [Header("UI")]
-    public TextMeshProUGUI scoreLabel;
-    public TextMeshProUGUI bestScoreLabel;
-    public TextMeshProUGUI gameOver;
-    public GameObject exitButton;
+    [SerializeField] private TextMeshProUGUI scoreLabel;
+    [SerializeField] private TextMeshProUGUI gameOver;
+    [SerializeField] private GameObject exitButton, pauseButton, resumeButton, gameUI;
+    [SerializeField] private AudioSource music;
+    [SerializeField] private CinemachineVirtualCamera playerCam;
 
-    private float score = 0f;
-    private float bestScore = 0f;
-    private bool jump = false;
-    private bool onTheGround = false;
-    private bool isPaused = false;
+    private float score = 0f, bestScore = 0f;
+    private bool onTheGround = false, isPaused = false;
 
-    private Vector2 startTouchPosition;
     private Rigidbody playerBody;
+
+    // Touch
+    private Vector2 startTouchPos;
+    private const float swipeThreshold = 100f;
+
     private void Start()
     {
-        // Двойной вызов Pause() нужен, чтобы корректно сбросить Time.timeScale
-        Pause();
-        Pause();
-        // Загружаем лучший счёт
-        try
-        {
-            string path = Path.Combine(Application.persistentDataPath, "bestScore.txt");
-            if (File.Exists(path))
-                bestScore = float.Parse(File.ReadAllText(path));
-        }
-        catch (Exception) { }
         playerBody = GetComponent<Rigidbody>();
-        bestScoreLabel.text = "Best: " + bestScore;
+
         exitButton.SetActive(false);
+        resumeButton.SetActive(false);
+
+        // Try to load saved best score
+        string path = Path.Combine(Application.persistentDataPath, "bestScore.txt");
+        if (File.Exists(path))
+        {
+            float.TryParse(File.ReadAllText(path), out bestScore);
+        }
+    }
+
+    private void Update() => HandleTouch();
+
+    private void FixedUpdate()
+    {
+        SetCameraOffset();
+
+        if (!gameUI.activeSelf || isPaused) return;
+
+        playerBody.MovePosition(playerBody.position + Vector3.forward * speed * Time.fixedDeltaTime);
+
+        if (playerBody.linearVelocity.y < -30f) GameOver();
+
+        speed += accelerationRate * Time.fixedDeltaTime;
+        onTheGround = Mathf.Abs(playerBody.linearVelocity.y) < 0.1f;
+    }
+
+    private void SetCameraOffset()
+    {
+        var transposer = playerCam.GetCinemachineComponent<CinemachineTransposer>();
+        transposer.m_FollowOffset = gameUI.activeSelf ? new Vector3(0, 2, -0.8f) : new Vector3(0, 2.6f, -3);
     }
 
     private void OnCollisionEnter(Collision collision)
@@ -51,7 +72,6 @@ public class PlayerController : MonoBehaviour
         {
             case "Obstacle":
                 GameOver();
-                Destroy(collision.gameObject);
                 break;
             case "Bonus":
                 score++;
@@ -63,106 +83,106 @@ public class PlayerController : MonoBehaviour
                 break;
         }
     }
+
     private void OnCollisionExit(Collision collision)
     {
         if (collision.collider.CompareTag("Road")) onTheGround = false;
     }
-    public void ExitToMenu()
+
+    // Jump from Input System
+    public void Jump(InputAction.CallbackContext context)
     {
-        SceneManager.LoadScene(0);
-    }
-    private void GameOver()
-    {
-        string path = Path.Combine(Application.persistentDataPath, "bestScore.txt");
-        if (score > bestScore)
+        if (gameUI.activeSelf && context.performed && !isPaused && onTheGround)
         {
-            bestScore = score;
-            File.WriteAllText(path, bestScore.ToString());
-        }
-        gameOver.text = "Game Over!";
-        exitButton.SetActive(true);
-        Time.timeScale = 0;
-    }
-    public void Pause()
-    {
-        if (isPaused)
-        {
-            gameOver.text = "";
-            Time.timeScale = 1;
-            isPaused = false;
-            exitButton.SetActive(false);
-        }
-        else
-        {
-            exitButton.SetActive(true);
-            isPaused = true;
-            Time.timeScale = 0;
-            gameOver.text = "Pause";
+            playerBody.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
         }
     }
 
-    void Update()
+    private void HandleTouch()
     {
-        // Движение вперёд
-        transform.position += Vector3.forward * Time.deltaTime * speed;
+        if (Input.touchCount == 0 || !gameUI.activeSelf || isPaused) return;
+        var touch = Touchscreen.current.primaryTouch;
 
-        // Управление с клавиатуры
-        if (Input.GetKeyDown(KeyCode.Escape)) Pause();
-
-        if (Input.GetKey(KeyCode.A))
-            transform.position += Vector3.left * Time.deltaTime * shiftForce;
-
-        if (Input.GetKey(KeyCode.D))
-            transform.position += Vector3.right * Time.deltaTime * shiftForce;
-
-        if (Input.GetKeyDown(KeyCode.Space))
-            jump = true;
-
-        // Управление с телефона (свайпы)
-        if (Input.touchCount > 0)
+        if (touch.phase.ReadValue() == UnityEngine.InputSystem.TouchPhase.Began)
         {
-            if (isPaused) Pause();
+            startTouchPos = touch.position.ReadValue();
+        }
+        else if (touch.phase.ReadValue() == UnityEngine.InputSystem.TouchPhase.Ended)
+        {
+            Vector2 endTouchPos = touch.position.ReadValue();
+            Vector2 swipe = endTouchPos - startTouchPos;
 
-            Touch touch = Input.GetTouch(0);
-
-            if (touch.phase == TouchPhase.Began)
-                startTouchPosition = touch.position;
-
-            else if (touch.phase == TouchPhase.Ended)
+            if (swipe.magnitude > swipeThreshold)
             {
-                Vector2 swipe = touch.position - startTouchPosition;
-
-                if (swipe.magnitude > shiftForce && Mathf.Abs(swipe.x) > Mathf.Abs(swipe.y))
+                if (Mathf.Abs(swipe.x) > Mathf.Abs(swipe.y))
                 {
                     if (swipe.x > 0)
-                        transform.position += Vector3.right * shiftForce * Time.deltaTime;
-                    else
-                        transform.position += Vector3.left * shiftForce * Time.deltaTime;
+                    {
+                        transform.position += Vector3.right * shiftDistance;
+                    }    
+                    else  transform.position += Vector3.left * shiftDistance;
                 }
-                else if (swipe.magnitude > jumpForce && swipe.y > 0)
-                    jump = true;
+                else if (swipe.y > 0 && onTheGround)
+                {
+                    playerBody.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
+                }
             }
         }
     }
-    void Jump()
+    public void Dodge(InputAction.CallbackContext context)
     {
-        if (onTheGround)
-            playerBody.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
-        jump = false;
+        if (gameUI.activeSelf && !isPaused && context.performed)
+        {
+            float direction = context.ReadValue<float>();
+            Vector3 dodgeMove = Vector3.right * direction * shiftDistance;
+            playerBody.MovePosition(playerBody.position + dodgeMove);
+        }
     }
 
-    void FixedUpdate()
+    public void InputPause(InputAction.CallbackContext context) => Pause();
+ 
+    public void Pause()
     {
-        // Дополнительная проверка, на земле ли игрок
-        onTheGround = Mathf.Abs(playerBody.velocity.y) < 0.01f;
-        // Ускорение игрока со временем
-        speed += Time.fixedDeltaTime * accelerationRate;
+        if (!gameUI.activeSelf) return;
 
-        // Границы падения
-        if (transform.position.y < -30) GameOver();
+        if (!isPaused)
+        {
+            isPaused = true;
+            music.Pause();
+            Time.timeScale = 0f;
+            gameOver.text = "Pause";
+            exitButton.SetActive(true);
+            pauseButton.SetActive(false);
+            resumeButton.SetActive(true);
+        }
+        else
+        {
+            isPaused = false;
+            music.Play();
+            Time.timeScale = 1f;
+            gameOver.text = "";
+            exitButton.SetActive(false);
+            pauseButton.SetActive(true);
+            resumeButton.SetActive(false);
+        }
+    }
 
-        //Прыжок
-        if (jump) Jump();
-
+    private void GameOver()
+    {
+        if (score > bestScore)
+        {
+            bestScore = score;
+            SaveBestScore();
+        }
+        isPaused = true;
+        Time.timeScale = 0f;
+        gameOver.text = "Game Over!";
+        exitButton.SetActive(true);
+        pauseButton.SetActive(false);
+    }
+    private void SaveBestScore()
+    {
+        string path = Path.Combine(Application.persistentDataPath, "bestScore.txt");
+        File.WriteAllText(path, bestScore.ToString());
     }
 }

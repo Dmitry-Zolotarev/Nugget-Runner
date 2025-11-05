@@ -2,11 +2,13 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
+[RequireComponent(typeof(PlayerController))]
 public class Animate : MonoBehaviour
 {
     [SerializeField] private Transform head;
     [SerializeField] private Transform leftLeg;
-    [SerializeField] private Transform rightLeg;
+    [SerializeField] private Transform rightLeg;   
+    [SerializeField] private GameObject gameUI;
     private PlayerController movement;
     private float head_dir = -1f;
     private float left_leg_dir = 1f;
@@ -18,7 +20,7 @@ public class Animate : MonoBehaviour
     }
     void FixedUpdate()
     {
-        if (movement == null) Idle();
+        if (!gameUI.activeSelf) Idle();
         else Run();
     }
     private void Idle()
