@@ -11,13 +11,12 @@ public class Spawner : MonoBehaviour
     [Header("Game References")]
     [SerializeField] private GameObject gameUI;
     [SerializeField] private Transform player;
-    [SerializeField] private PlayerController playerMovement;
 
     [Header("Spawn Settings")]
-    [SerializeField] private float spawnDelay = 1f;   // базовая задержка спавна
-    [SerializeField] private int count = 3;           // сколько объектов спавнить за раз
-    [SerializeField] private float spawnHeight = 2f;  // диапазон по высоте
-
+    [SerializeField] private float spawnDelay = 1f; 
+    [SerializeField] private int count = 3;          
+    [SerializeField] private float spawnHeight = 2f; 
+    [SerializeField] private float spawnDistance = 20f;   
     private float nextSpawn = 0;
     private float roadLength;
     private int clock = 0;
@@ -52,10 +51,6 @@ public class Spawner : MonoBehaviour
         // если пора спавнить
         if (Time.time > nextSpawn)
         {
-            // рассчитываем интервал появления в зависимости от скорости игрока
-            float delay = spawnDelay / Mathf.Max(playerMovement.speed, 0.1f);
-            delay = Mathf.Clamp(delay, 0.2f, 2f); // ограничиваем диапазон
-
             // периодически удаляем старые объекты
             if (clock % 10 == 0)
                 DeleteInvisible();
@@ -63,7 +58,7 @@ public class Spawner : MonoBehaviour
             clock++;
 
             // обновляем время следующего спавна
-            nextSpawn = Time.time + delay;
+            nextSpawn = Time.time + spawnDelay;
 
             // спавним препятствия и бонусы
             for (int i = 1; i <= count; i++)
@@ -76,7 +71,6 @@ public class Spawner : MonoBehaviour
     }
     private void DeleteInvisible()
     {
-        allObjects.Remove(bonus);
         HashSet<GameObject> remainingObjects = new HashSet<GameObject>();
 
         foreach (var obj in allObjects)
@@ -84,7 +78,7 @@ public class Spawner : MonoBehaviour
             if (obj == null) continue;
 
             // если объект далеко позади игрока — удаляем
-            if (player.position.z - obj.transform.position.z > 60f)
+            if (player.position.z - obj.transform.position.z > 0)
             {
                 Destroy(obj);
             }
@@ -102,20 +96,20 @@ public class Spawner : MonoBehaviour
         float height = Random.Range(spawnHeight / 2f, spawnHeight);
         float X = Random.Range(-3f, 3f);
 
-        Vector3 pos = new Vector3(X, height, player.position.z + playerMovement.speed * i * 4);
-        allObjects.Add(Instantiate(obstacles[j], pos, Quaternion.identity));
+        var position = new Vector3(X, height, player.position.z + spawnDistance * i * 4);
+        var obstacle = Instantiate(obstacles[j], position, Quaternion.identity);
+        obstacle.SetActive(true);
+        allObjects.Add(obstacle);
     }
     private void SpawnBonus(int i)
     {
-        
         float height = Random.Range(spawnHeight / 2f, spawnHeight);
-        float bonusOffset = Random.Range(playerMovement.speed, playerMovement.speed * count);
+        float bonusOffset = Random.Range(spawnDistance, spawnDistance * count);
 
-        for (int k = 0; k < 2; k++)
-        {
-            float X = Random.Range(-3f, 3f);
-            Vector3 pos = new Vector3(X, height, player.position.z + bonusOffset + playerMovement.speed * (i + k) * 2);
-            allObjects.Add(Instantiate(bonus, pos, Quaternion.identity));
-        }
+        float X = Random.Range(-3f, 3f);
+        var position = new Vector3(X, height, player.position.z + bonusOffset + i * spawnDistance * 2f);
+        var newBonus = Instantiate(bonus, position, Quaternion.identity);
+        newBonus.SetActive(true);
+        allObjects.Add(newBonus);
     }
 }

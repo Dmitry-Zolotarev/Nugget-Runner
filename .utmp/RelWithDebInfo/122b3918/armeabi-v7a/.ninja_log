@@ -1,5 +1,5 @@
 # ninja log v5
-0	122	7840476556430504	FramePacing/CMakeFiles/swappywrapper.dir/UnitySwappyWrapper.cpp.o	a96d73b3e874cc91
-123	185	7840476556981356	D:/Nugget Runner/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/RelWithDebInfo/122b3918/obj/armeabi-v7a/libswappywrapper.so	c2f7680127622e4e
 1	174	7840636136013528	FramePacing/CMakeFiles/swappywrapper.dir/UnitySwappyWrapper.cpp.o	a96d73b3e874cc91
 174	285	7840636136858972	D:/Nugget Runner/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/RelWithDebInfo/122b3918/obj/armeabi-v7a/libswappywrapper.so	c2f7680127622e4e
+2	155	7841128095916682	FramePacing/CMakeFiles/swappywrapper.dir/UnitySwappyWrapper.cpp.o	a96d73b3e874cc91
+155	283	7841128096927003	D:/Nugget Runner/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/RelWithDebInfo/122b3918/obj/armeabi-v7a/libswappywrapper.so	c2f7680127622e4e

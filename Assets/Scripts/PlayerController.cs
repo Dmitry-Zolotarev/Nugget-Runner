@@ -3,7 +3,7 @@ using System.IO;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
-
+using UnityEngine.UI;
 [RequireComponent(typeof(Rigidbody))]
 public class PlayerController : MonoBehaviour
 {
@@ -21,7 +21,7 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private CinemachineVirtualCamera playerCam;
 
     private float score = 0f, bestScore = 0f;
-    private bool onTheGround = false, isPaused = false;
+    private bool isGrounded = false, isPaused = false;
 
     private Rigidbody playerBody;
 
@@ -32,7 +32,6 @@ public class PlayerController : MonoBehaviour
     private void Start()
     {
         playerBody = GetComponent<Rigidbody>();
-
         exitButton.SetActive(false);
         resumeButton.SetActive(false);
 
@@ -49,15 +48,16 @@ public class PlayerController : MonoBehaviour
     private void FixedUpdate()
     {
         SetCameraOffset();
+        Cursor.visible = !gameUI.activeSelf || isPaused;
 
         if (!gameUI.activeSelf || isPaused) return;
+        isGrounded = Physics.Raycast(transform.position + Vector3.up * 0.1f, Vector3.down, 0.2f);
 
         playerBody.MovePosition(playerBody.position + Vector3.forward * speed * Time.fixedDeltaTime);
 
         if (playerBody.linearVelocity.y < -30f) GameOver();
 
         speed += accelerationRate * Time.fixedDeltaTime;
-        onTheGround = Mathf.Abs(playerBody.linearVelocity.y) < 0.1f;
     }
 
     private void SetCameraOffset()
@@ -78,26 +78,8 @@ public class PlayerController : MonoBehaviour
                 scoreLabel.text = "Score: " + score;
                 Destroy(collision.gameObject);
                 break;
-            case "Road":
-                onTheGround = true;
-                break;
         }
     }
-
-    private void OnCollisionExit(Collision collision)
-    {
-        if (collision.collider.CompareTag("Road")) onTheGround = false;
-    }
-
-    // Jump from Input System
-    public void Jump(InputAction.CallbackContext context)
-    {
-        if (gameUI.activeSelf && context.performed && !isPaused && onTheGround)
-        {
-            playerBody.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
-        }
-    }
-
     private void HandleTouch()
     {
         if (Input.touchCount == 0 || !gameUI.activeSelf || isPaused) return;
@@ -116,35 +98,42 @@ public class PlayerController : MonoBehaviour
             {
                 if (Mathf.Abs(swipe.x) > Mathf.Abs(swipe.y))
                 {
-                    if (swipe.x > 0)
-                    {
-                        transform.position += Vector3.right * shiftDistance;
-                    }    
-                    else  transform.position += Vector3.left * shiftDistance;
+                    float direction = swipe.x > 0 ? 1 : -1;
+                    Dodge(direction * shiftDistance);
                 }
-                else if (swipe.y > 0 && onTheGround)
-                {
-                    playerBody.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
-                }
+                else if (swipe.y > 0) Jump();
             }
         }
     }
-    public void Dodge(InputAction.CallbackContext context)
+    public void InputJump(InputAction.CallbackContext context) 
     {
-        if (gameUI.activeSelf && !isPaused && context.performed)
+        if (context.performed) Jump();
+    }
+    
+    public void InputDodge(InputAction.CallbackContext context)
+    {
+        if (context.performed) Dodge(context.ReadValue<float>());
+    }
+    private void Jump()
+    {
+        if (gameUI.activeSelf && !isPaused && isGrounded)
         {
-            float direction = context.ReadValue<float>();
+            playerBody.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
+        }
+    }
+    private void Dodge(float direction)
+    {
+        if (gameUI.activeSelf && !isPaused)
+        {
             Vector3 dodgeMove = Vector3.right * direction * shiftDistance;
             playerBody.MovePosition(playerBody.position + dodgeMove);
         }
     }
-
     public void InputPause(InputAction.CallbackContext context) => Pause();
  
     public void Pause()
     {
-        if (!gameUI.activeSelf) return;
-
+        if (!gameUI.activeSelf || gameOver.text == "Game Over!") return;
         if (!isPaused)
         {
             isPaused = true;
@@ -154,6 +143,7 @@ public class PlayerController : MonoBehaviour
             exitButton.SetActive(true);
             pauseButton.SetActive(false);
             resumeButton.SetActive(true);
+            gameUI.GetComponent<Image>().enabled = true;
         }
         else
         {
@@ -164,9 +154,9 @@ public class PlayerController : MonoBehaviour
             exitButton.SetActive(false);
             pauseButton.SetActive(true);
             resumeButton.SetActive(false);
+            gameUI.GetComponent<Image>().enabled = false;
         }
     }
-
     private void GameOver()
     {
         if (score > bestScore)
@@ -175,10 +165,14 @@ public class PlayerController : MonoBehaviour
             SaveBestScore();
         }
         isPaused = true;
+        music.Pause();
         Time.timeScale = 0f;
+        gameUI.GetComponent<Image>().enabled = true;
         gameOver.text = "Game Over!";
-        exitButton.SetActive(true);
         pauseButton.SetActive(false);
+        resumeButton.SetActive(false);
+        exitButton.SetActive(true);
+        exitButton.transform.position += Vector3.up * 50f;        
     }
     private void SaveBestScore()
     {
