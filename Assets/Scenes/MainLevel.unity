@@ -524,6 +524,7 @@ MonoBehaviour:
   accelerationRate: 0.1
   speed: 10
   scoreLabel: {fileID: 659067116}
+  bestScoreLabel: {fileID: 1878153061}
   gameOver: {fileID: 1816953243}
   exitButton: {fileID: 1692561316}
   pauseButton: {fileID: 1598554452}

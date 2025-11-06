@@ -19,7 +19,6 @@ public class Spawner : MonoBehaviour
     [SerializeField] private float spawnDistance = 20f;   
     private float nextSpawn = 0;
     private float roadLength;
-    private int clock = 0;
     private float Z = 0;
 
     public HashSet<GameObject> allObjects = new HashSet<GameObject>();
@@ -47,16 +46,11 @@ public class Spawner : MonoBehaviour
     {
         
         if (!gameUI.activeSelf) return;
-
+        DeleteInvisible();
         // если пора спавнить
         if (Time.time > nextSpawn)
         {
-            // периодически удаляем старые объекты
-            if (clock % 10 == 0)
-                DeleteInvisible();
-
-            clock++;
-
+            
             // обновляем время следующего спавна
             nextSpawn = Time.time + spawnDelay;
 
@@ -78,7 +72,7 @@ public class Spawner : MonoBehaviour
             if (obj == null) continue;
 
             // если объект далеко позади игрока — удаляем
-            if (player.position.z - obj.transform.position.z > 0)
+            if (player.position.z - obj.transform.position.z > -0.5f)
             {
                 Destroy(obj);
             }

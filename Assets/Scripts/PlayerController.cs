@@ -15,6 +15,7 @@ public class PlayerController : MonoBehaviour
 
     [Header("UI")]
     [SerializeField] private TextMeshProUGUI scoreLabel;
+    [SerializeField] private TextMeshProUGUI bestScoreLabel;
     [SerializeField] private TextMeshProUGUI gameOver;
     [SerializeField] private GameObject exitButton, pauseButton, resumeButton, gameUI;
     [SerializeField] private AudioSource music;
@@ -76,6 +77,7 @@ public class PlayerController : MonoBehaviour
             case "Bonus":
                 score++;
                 scoreLabel.text = "Score: " + score;
+                if (score > bestScore) bestScoreLabel.text = "Best: " + score;
                 Destroy(collision.gameObject);
                 break;
         }
