@@ -72,10 +72,8 @@ public class Spawner : MonoBehaviour
             if (obj == null) continue;
 
             // если объект далеко позади игрока — удаляем
-            if (player.position.z - obj.transform.position.z > -0.5f)
-            {
-                Destroy(obj);
-            }
+            float distance = player.position.z - obj.transform.position.z;
+            if (distance > -1f && obj.tag != "Bonus" || distance > 0) Destroy(obj);
             else remainingObjects.Add(obj);
         }
         allObjects = remainingObjects;
