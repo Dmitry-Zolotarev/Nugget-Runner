@@ -47,6 +47,7 @@ public class Spawner : MonoBehaviour
         
         if (!gameUI.activeSelf) return;
         DeleteInvisible();
+        IncreaseRoad();
         // если пора спавнить
         if (Time.time > nextSpawn)
         {
@@ -60,7 +61,7 @@ public class Spawner : MonoBehaviour
                 SpawnObstacle(i);
                 SpawnBonus(i);
             }
-            IncreaseRoad();
+            
         }
     }
     private void DeleteInvisible()
@@ -70,10 +71,9 @@ public class Spawner : MonoBehaviour
         foreach (var obj in allObjects)
         {
             if (obj == null) continue;
-
-            // если объект далеко позади игрока — удаляем
-            float distance = player.position.z - obj.transform.position.z;
-            if (distance > -1f && obj.tag != "Bonus" || distance > 0) Destroy(obj);
+            float distance = obj.transform.position.z - player.position.z;
+            if (distance < 1f && obj.tag == "Obstacle") obj.GetComponent<Collider>().enabled = false;
+            if (distance < -10f) Destroy(obj);
             else remainingObjects.Add(obj);
         }
         allObjects = remainingObjects;
